@@ -1,0 +1,60 @@
+#ifndef __FILTER_HFA__
+#define __FILTER_HFA__
+
+#include <coroutine.hfa>                // coroutine, suspend, resume, ...
+#include <fstream.hfa>                  // ifstream, ofstream
+
+
+/**
+ * filter abstraction
+ * 
+ *   Abstract type definition of a filter to identify and modularize 
+ *   communication between filters.
+ */
+
+struct Filter {
+    Filter * next;                      // next filter in chain
+    unsigned char ch;                   // communication variable
+};
+
+forall( F ) trait is_filter {
+    Filter f;
+    void resume( F & );
+};
+
+
+forall( F | is_filter( F ) )
+void put( F & , unsigned char );
+
+
+/**
+ * coroutine declarations
+ * 
+ *   Concrete declarations of filter coroutines. Includes:
+ *     - Reader: extract char-by-char from given input file stream
+ *     - Writer: output char-by-char to given output file stream
+ * 
+ */
+
+coroutine Reader {
+    Filter f;
+    ifstream fin;
+};
+
+coroutine Writer {
+    Filter f;
+    ofstream fout;
+};
+
+
+/**
+ * constructor declarations
+ */
+
+forall( F | is_filter( F ) ) {
+    void ?{}( Reader & , F * , ifstream & );
+    void ?{}( Writer & , ofstream & );
+}
+
+
+#endif // __FILTER_HFA__

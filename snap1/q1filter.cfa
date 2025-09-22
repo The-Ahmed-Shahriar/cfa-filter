@@ -1,0 +1,73 @@
+#include <Exception.hfa>                        // ExceptionDecl, ExceptionInst
+#include "q1filter.hfa"                         // Filter, is_filter, Reader, Writer
+
+#define resumePoll( coroutine ) resume( coroutine ); poll()
+#define suspendPoll suspend; poll()
+#define nullptr 0p
+
+ExceptionDecl( Eof );                           // no more characters
+
+
+/**
+ * filter base public methods
+ */
+
+forall( F | is_filter( F ) )
+void put( F & this, unsigned char c ) {
+    this.f.ch = c;
+    resumePoll( this );
+} // Filter::put
+
+
+/**
+ * concrete filter constructors
+ */
+
+forall( F | is_filter( F ) ) {
+
+    void ?{}( Reader & this, F * next, ifstream & infile ) {
+        this.f.next = next;
+        this.fin = infile;
+        resumePoll( this );                     // automatically start processing
+    } // Reader::ctor
+
+    void ?{}( Writer & this, ofstream & outfile ) {
+        this.f.next = nullptr;                    // no filters after Writer
+        this.fout = outfile;
+    } // Reader::ctor
+
+}
+
+
+/**
+ * Reader coroutine
+ */
+
+void main( Reader & this ) with(this) {         // AUTO STARTS ON CONSTRUCTION
+    for () {                                    // read until end of file
+        fin | f.ch;                             // read one character
+        put( f.next, f.ch );                    // pass to next filter
+      if ( eof( fin ) ) break;                  // eof ?
+    } // for
+    resumeAt( f.next, ExceptionInst( Eof ) );   // start eof propagation through filters
+    put( f.next, f.ch );                        // resume next filter with arbitrary char
+} // Reader::main
+
+
+/**
+ * Writer coroutine
+ */
+
+void main( Writer & this ) with(this) {         // start => first char ready to output
+    int count = 0;
+    try {                                       // stay ready for eof signal
+        enable_ehm();                           // don't need disable, since infinite loop
+        for () {                                // write until eof signaled
+            fout | f.ch;                        // write one character
+            count += 1;
+            suspendPoll;                        // await next character
+        } // for
+    } catch ( Eof * ) {                         // eof ?
+        fout | count | " characters" | nl;
+    } // try
+} // Writer::main

@@ -1,0 +1,60 @@
+// Purpose: Driver code for the filter program
+//
+// Command syntax:
+//   $ ./filter [ -filter-options ... ] [ input-file [ output-file ] ]
+// all parameters are optional. Defaults:
+//   -filter-options=><empty>
+//   input-file=>stdin
+//   output-file=>stdout
+// 
+// options for -filter-options include (can include any number, any order, space separated):
+//   -c [l | u] : lower/upper case filters
+//   -R         : reverse each word
+//   -s         : capitalize sentences
+//
+// Examples:
+//   $ ./filter
+//   $ ./filter file.in.txt
+//   $ ./filter file.in.txt file.out.txt
+//   $ ./filter -c l -R -s file.in.txt file.out.txt
+//   $ ./filter -R -c u -R -s file.in.txt file.out.txt
+// 
+
+#include <Exception.hfa>                                    // ExceptionDecl, ExceptionInst
+#include <fstream.hfa>									    // sin/sout, end_of_file
+#include "q1filter.hfa"                                     // Filter, Reader, Writer
+
+ExceptionDecl( cmd_error );
+
+int main( int argc, char * argv[] ) {
+	ifstream infile = sin;							        // default value
+    ofstream outfile = sout;                                // default value
+
+	try {
+		switch ( argc ) {
+		  case 3: case 2:
+			open( infile, argv[1] );
+            if ( argc == 3 ) { open( outfile, argv[2] ); }
+            // FALL THROUGH
+		  case 1:										    // defaults
+			break;
+		  default:										    // too many arguments
+			throw ExceptionInst( cmd_error );
+		} // switch
+	} catch( open_failure * ex; ex->istream == &infile ) {  // open failed ?
+		exit | "Error! Could not open input file \"" | argv[1] | "\"";
+	} catch( open_failure * ex; ex->ostream == &outfile ) { // open failed ?
+		exit | "Error! Could not open output file \"" | argv[2] | "\"";
+	} catch( exception_t * ) {							    // catch any
+		exit | "Usage: " | argv[0] | " [ input-file ]";
+	} // try
+
+	infile | nlOn;										    // read newline
+    outfile | nlOff;                                        // no implicit newline
+
+    Writer w{ outfile };
+    Reader r{ infile };
+    hook( r, w );
+    put( r, '0' );
+
+} // main
